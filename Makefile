@@ -90,7 +90,7 @@ dev: .venv/bin/awx-tui config.yaml
 		tmux new-session -s awx-tui-dev -d bash; \
 		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && $(CURDIR)/.venv/bin/textual console' C-m; \
 		tmux split-window -v -b -p 92 -t awx-tui-dev; \
-		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && source $(CURDIR)/awx-env.sh && export AWX_TUI_DEV=true && $(CURDIR)/.venv/bin/watchmedo auto-restart --directory=awx_tui --pattern="*.py" --recursive -- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp' C-m; \
+		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && source $(CURDIR)/awx-env.sh && export AWX_TUI_DEV=true && $(CURDIR)/.venv/bin/watchmedo auto-restart --directory=awx_tui --pattern="*.py;**/*.py" --recursive -- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp' C-m; \
 		tmux select-pane -t awx-tui-dev:0.0; \
 		tmux attach-session -t awx-tui-dev; \
 	fi
@@ -108,7 +108,7 @@ dev-mock: .venv/bin/awx-tui
 		tmux new-session -s awx-tui-dev -d bash; \
 		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && $(CURDIR)/.venv/bin/textual console' C-m; \
 		tmux split-window -v -b -p 92 -t awx-tui-dev; \
-		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && export AWX_TUI_DEV=true && $(CURDIR)/.venv/bin/watchmedo auto-restart --directory=awx_tui --pattern="*.py" --recursive -- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp -- --mock' C-m; \
+		tmux send-keys -t awx-tui-dev:0.0 'cd $(CURDIR) && export AWX_TUI_DEV=true && $(CURDIR)/.venv/bin/watchmedo auto-restart --directory=awx_tui --pattern="*.py;**/*.py" --recursive -- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp -- --mock' C-m; \
 		tmux select-pane -t awx-tui-dev:0.0; \
 		tmux attach-session -t awx-tui-dev; \
 	fi
@@ -127,7 +127,7 @@ dev-mock-notmux: .venv/bin/awx-tui
 	@export AWX_TUI_DEV=true && \
 		$(CURDIR)/.venv/bin/watchmedo auto-restart \
 		--directory=awx_tui \
-		--pattern="*.py" \
+		--pattern="*.py;**/*.py" \
 		--recursive \
 		-- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp -- --mock
 
@@ -137,7 +137,7 @@ dev-mock-sleek: .venv/bin/awx-tui
 	@export AWX_TUI_DEV=true && \
 		$(CURDIR)/.venv/bin/watchmedo auto-restart \
 		--directory=awx_tui \
-		--pattern="*.py" \
+		--pattern="*.py;**/*.py" \
 		--recursive \
 		-- $(CURDIR)/.venv/bin/textual run --dev awx_tui.app:AWXTUIApp -- --mock --dashboard sleek
 
