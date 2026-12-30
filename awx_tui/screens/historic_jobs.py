@@ -182,6 +182,7 @@ class HistoricJobsScreen(Screen):
         self._jobs_data = []  # Store all loaded jobs
         self._filtered_jobs_data = []  # Filtered jobs for display
         self._current_offset = 0  # Track pagination offset for load-more
+        self._has_more = True  # Track whether API has another page available
         self._table_last_updated = None  # Track when jobs table was last refreshed
 
     def compose(self) -> ComposeResult:
@@ -353,6 +354,7 @@ class HistoricJobsScreen(Screen):
 
         # Store fetched jobs
         new_jobs = jobs_resp.get("results", [])
+        self._has_more = bool(jobs_resp.get("next"))
         if append:
             self._jobs_data.extend(new_jobs)
         else:
@@ -363,17 +365,30 @@ class HistoricJobsScreen(Screen):
 
         # Re-apply current filter if any
         filter_input = self.query_one("#filter-input", Input)
-        if filter_input.value:
+        if filter_input.value.strip():
             self._filter_jobs(filter_input.value)
+            if append:
+                suffix = "" if self._has_more else " (no more jobs available)"
+                self.app.notify(
+                    f"Loaded {len(new_jobs)} more jobs ({len(self._filtered_jobs_data)}/{len(self._jobs_data)} matching){suffix}",
+                    timeout=3,
+                )
         else:
             # No filter, show all jobs
             self._filtered_jobs_data = self._jobs_data.copy()
             self._update_jobs_table()
+            if append and not self._has_more:
+                self.app.notify("No more jobs available", timeout=3)
 
     def on_input_changed(self, event: Input.Changed) -> None:
         """Handle filter input changes"""
         if event.input.id == "filter-input":
             self._filter_jobs(event.value)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Return focus to jobs table on Enter while keeping the active filter."""
+        if event.input.id == "filter-input":
+            self.query_one("#jobs-table", DataTable).focus()
 
     def _filter_jobs(self, search_term: str) -> None:
         """Filter jobs based on search term with advanced filtering"""
@@ -586,16 +601,17 @@ class HistoricJobsScreen(Screen):
 
     def _update_jobs_table(self) -> None:
         """Update historic jobs DataTable from self._filtered_jobs_data"""
-        # Use filtered jobs data
-        jobs = self._filtered_jobs_data if self._filtered_jobs_data else self._jobs_data
+        # Use filtered jobs data when a filter is active (even if 0 jobs match)
+        filter_input = self.query_one("#filter-input", Input)
+        is_filtered = bool(filter_input.value.strip())
+        jobs = self._filtered_jobs_data if is_filtered else self._jobs_data
 
         # Build header with count (show X/Y when filtering)
-        filter_input = self.query_one("#filter-input", Input)
-        if filter_input.value and len(self._filtered_jobs_data) != len(self._jobs_data):
+        if is_filtered:
             # Filtering active - show filtered/total
             header_text = f"HISTORIC JOBS ({len(self._filtered_jobs_data)}/{len(self._jobs_data)})"
         else:
-            # No filter or filter matches all - show just count
+            # No filter - show total loaded count
             header_text = f"HISTORIC JOBS ({len(jobs)})"
 
         if self._table_last_updated:
@@ -817,6 +833,9 @@ class HistoricJobsScreen(Screen):
 
     def action_load_more(self) -> None:
         """Load more jobs (appends to existing data)"""
+        if not self._has_more:
+            self.app.notify("No more jobs to load", timeout=2)
+            return
         load_more_size = self.app.app_config.preferences.get("historic_jobs_load_more_size", 50)
         self.app.notify(f"Loading {load_more_size} more jobs...", timeout=2)
         self.run_worker(self._load_data(append=True))
@@ -833,7 +852,8 @@ class HistoricJobsScreen(Screen):
             job_id = int(table.get_row_at(cursor_row)[0])
 
             # Find job data
-            jobs_data = self._filtered_jobs_data if self._filtered_jobs_data else self._jobs_data
+            filter_input = self.query_one("#filter-input", Input)
+            jobs_data = self._filtered_jobs_data if filter_input.value.strip() else self._jobs_data
             job = None
             for j in jobs_data:
                 if j.get("id") == job_id:
@@ -912,7 +932,11 @@ class HistoricJobsScreen(Screen):
             self.notify(f"[red]✗[/red] Failed to relaunch job: {e}", severity="error", timeout=5)
 
     def action_back_to_dashboard_esc(self) -> None:
-        """Return to dashboard screen (escape key)"""
+        """Blur filter input to return to the table, or return to dashboard screen."""
+        filter_input = self.query_one("#filter-input", Input)
+        if filter_input.has_focus:
+            self.query_one("#jobs-table", DataTable).focus()
+            return
         self.app.pop_screen()
 
     def action_back_to_dashboard(self) -> None:
@@ -972,7 +996,8 @@ class HistoricJobsScreen(Screen):
 
             # Find job type from our data
             job_type = "job"  # Default
-            jobs_data = self._filtered_jobs_data if self._filtered_jobs_data else self._jobs_data
+            filter_input = self.query_one("#filter-input", Input)
+            jobs_data = self._filtered_jobs_data if filter_input.value.strip() else self._jobs_data
             for job in jobs_data:
                 if job.get("id") == job_id:
                     job_type = job.get("type", "job")
